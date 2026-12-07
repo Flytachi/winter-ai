@@ -1,0 +1,25 @@
+{
+    "name": "flytachi/winter-ai",
+    "description": "Guides for AI assistants (Claude Code, Codex, Cursor) writing Winter applications: where things go, which package does what, how code is written.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Flytachi",
+            "email": "jason.khan.x@gmail.com"
+        }
+    ],
+    "homepage": "https://winterframe.net",
+    "support": {
+        "issues": "https://github.com/flytachi/winter-ai/issues",
+        "source": "https://github.com/flytachi/winter-ai",
+        "docs": "https://winterframe.net/docs"
+    },
+    "keywords": ["winter", "winter framework", "ai", "agents", "claude", "codex", "guide"],
+    "require": {
+        "php": ">=8.4"
+    },
+    "conflict": {
+        "flytachi/winter-kernel": "<4.7"
+    }
+}
