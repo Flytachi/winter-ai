@@ -7,10 +7,7 @@
 [![Codex · Cursor](https://img.shields.io/badge/Codex%20%C2%B7%20Cursor-AGENTS.md-555.svg)](#connecting-it-to-a-project)
 [![License](https://img.shields.io/badge/license-MIT-brightgreen.svg)](LICENSE)
 
-`flytachi/winter-ai`
-
-Guides for AI assistants — Claude Code, Codex, Cursor — writing applications on
-[Winter](https://winterframe.net).
+### Guides for AI assistants — Claude Code, Codex, Cursor — writing applications on [Winter](https://winterframe.net).
 
 An assistant asked to "study the framework" reads whatever files it happens to open and
 fills the gaps with habits from other frameworks: its own folders, its own connection
