@@ -26,7 +26,7 @@ composer require --dev flytachi/winter-ai
 | File | What it tells the assistant |
 | --- | --- |
 | [`INDEX.md`](INDEX.md) | **the entry point:** which guides are required, which apply when, and the rules that always hold |
-| [`base/architecture.md`](base/architecture.md) | where things go: the folders of a project and of a modular one, how classes are named |
+| [`base/architecture.md`](base/architecture.md) | where things go: the folders, how classes are named, and the layouts — by layer, by feature, modules, roots per client |
 | [`base/knowledge-base.md`](base/knowledge-base.md) | what already exists — in the kernel, in the packages, in components and SDKs — and in which order to recommend it |
 
 `base/` is the reference, read always. Other folders hold detailed material on single

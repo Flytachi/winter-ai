@@ -6,6 +6,10 @@ how the code itself is written is in a separate guide.
 In the examples the project's namespace is `Main\` → the folder `main/` (`composer.json`,
 `autoload.psr-4`). A project may have its own — check its `composer.json`.
 
+The tree, the rules and the folders below are the default layout — by layer. A project may
+be laid out by feature, split into modules, or have roots per client: see
+[Layouts](#layouts).
+
 ## The tree
 
 ```
@@ -21,7 +25,7 @@ project/
     ├── Middlewares/           ← middlewares, when there are 3 or more
     ├── Repositories/          ← repositories (DB) and Redis stores
     ├── Requests/              ← incoming parameters
-    ├── Resp/                  ← outgoing: responses and views
+    ├── Responses/             ← outgoing: responses and views
     ├── Services/              ← business logic — a free zone
     ├── Threads/               ← processes, daemons, scheduled tasks; Sockets/ for WebSockets
     └── Utils/                 ← portable global helpers, when there are many
@@ -83,7 +87,7 @@ Folders are created when they are needed: no empty ones in advance.
 - A subfolder when one area has several such classes (`Dto/Orders/`).
 - Shared ones (`PageDto`) — in the root of `Dto/`.
 
-### `Resp/`
+### `Responses/`
 
 - Outgoing responses: suffixes `Response`, `View` (`OrderResponse`, `OrderView`).
 - Usually 1–2 classes, flat.
@@ -146,7 +150,7 @@ rewrites it.
 | Middleware | `Controllers/` (1–2), `Middlewares/` (3+) | `Middleware` | `AuthMiddleware` |
 | Incoming parameters | `Requests/` | `Request` | `OrderCreateRequest` |
 | Helper object, enum | `Dto/` | — (`Dto` on a clash with an entity) | `OrderStatus` |
-| Response | `Resp/` | `Response`, `View` | `OrderView` |
+| Response | `Responses/` | `Response`, `View` | `OrderView` |
 | Entity | `Entities/` | — | `Order` |
 | Repository | `Repositories/` | `Repository` | `OrderRepository` |
 | Service | `Services/` | `Service` (preferred) | `CheckoutService` |
@@ -155,11 +159,50 @@ rewrites it.
 | Config | `Config/` | `DbConfig`, `RedisConfig`, `Configurer` | `MainDbConfig` |
 | Console command | `Cmd/` | — | |
 
+## Layouts
+
+As in Java Spring and ASP.NET Core, a project is laid out **by layer** or **by feature**,
+and a large one is split **into modules**; on top of any of them, a project serving several
+clients may have **a root per client**.
+
+**The developer chooses the layout.** The assistant reads it from the code already there
+and follows it; with no code yet, it asks. One layout per project, never mixed — a module
+may have its own inside. The assistant does not change the layout by itself: if it thinks
+the project has outgrown it, it proposes and asks.
+
+### By layer — the default
+
+The tree at the top of this guide: `main/Controllers/`, `main/Services/`,
+`main/Repositories/`…
+
+### By feature
+
+One folder per feature, holding everything of it:
+
+```
+main/
+├── Order/                     ← few classes: flat
+│   ├── Order.php              ← the entity
+│   ├── OrderRepository.php
+│   ├── OrderService.php
+│   ├── OrderController.php
+│   └── OrderCreateRequest.php
+├── Client/                    ← many classes: layers inside
+│   ├── Controllers/
+│   ├── Services/
+│   ├── Repositories/
+│   └── Entities/
+├── Config/
+└── Utils/
+```
+
+- Few classes — flat. Many — the same layer folders inside as in the layout by layer.
+- A feature's folder is singular (`Order/`), as the package `order` in Spring.
+- What every feature shares (`Config/`, `Utils/`, `Exceptions/`) — in the root of `main/`.
+
 ## A modular project
 
-A large project is split into modules. **Moving to modules is the developer's decision.**
-The assistant does not change the layout by itself: if it thinks the project has outgrown
-the plain layout, it proposes and asks.
+A large project is split into modules.
 
 ### Roots by role
 
@@ -224,3 +267,26 @@ project/
   entities and repositories.
 - **Strongly linked modules are merged into one.** If `Sale` keeps reaching into the
   insides of `Payment`, they are one module.
+
+## Roots by client: `api/`, `dash/`, `web/`
+
+When different clients use the application — an external API, an admin dashboard, a
+site — each gets a root of its own next to `main/`:
+
+```
+project/
+├── main/      ← the foundation: entities, repositories, core services, config — and its own controllers
+├── api/       ← a specific API (a mobile app, partners): controllers, their DTOs, sometimes services
+├── dash/      ← the admin dashboard: the same
+└── web/       ← the site: the same
+```
+
+- A client's root holds what only that client needs: `Controllers/`, `Requests/`,
+  `Responses/`, sometimes `Services/`. The folders are named as in `main/`.
+- The foundation — entities, repositories, shared services — the client roots take from
+  `main/`; they do not copy it into their own.
+- Dependencies go one way: the clients rely on `main/`, `main/` knows nothing of them, and
+  the clients know nothing of each other. What two of them need goes into `main/`.
+- Not `main/Api/`, but a root with a namespace of its own: `"Api\\": "api/"`,
+  `"Dash\\": "dash/"`, `"Web\\": "web/"`.
+- `main/` may have controllers of its own too.

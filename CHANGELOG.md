@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`architecture.md`: layouts, as in Java Spring and ASP.NET Core** — by layer (the
+  default), by feature (one folder per feature, flat while it has few classes, layer folders
+  inside when it has many), modules; and roots per client (`api/`, `dash/`, `web/`): the
+  controllers, DTOs and sometimes services of one client next to `main/`, relying on it,
+  knowing nothing of each other. The developer chooses the layout; the assistant reads it
+  from the code and follows it, and asks when there is none yet.
+
+### Changed
+
+- **`architecture.md`: `Resp/` is `Responses/`** — a full word, plural, as every other folder
+  (`Controllers/`, `Requests/`, `Repositories/`).
+
 ## [1.0.0] — 2026-12-09
 
 ### Added
