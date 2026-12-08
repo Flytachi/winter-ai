@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-09
+
 ### Added
 
 - **`architecture.md`: layouts, as in Java Spring and ASP.NET Core** — by layer (the
@@ -38,5 +40,6 @@ All notable changes to this project are documented here. The format follows
   recommend it: the kernel, packages, components (services and the frontend), SDKs; what
   to use for each need, with its documentation page; what not to write on your own.
 
-[Unreleased]: https://github.com/flytachi/winter-ai/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/flytachi/winter-ai/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/flytachi/winter-ai/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/flytachi/winter-ai/releases/tag/v1.0.0
