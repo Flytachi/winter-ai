@@ -1,0 +1,6 @@
+# Editors and tools
+/.idea/
+/.vscode/
+/vendor/
+/composer.lock
+.DS_Store

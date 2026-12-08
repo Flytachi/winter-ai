@@ -1,6 +1,6 @@
 {
     "name": "flytachi/winter-ai",
-    "description": "Guides for AI assistants (Claude Code, Codex, Cursor) writing Winter applications: where things go, which package does what, how code is written.",
+    "description": "Guides for AI assistants (Claude Code, Codex, Cursor) writing Winter applications: where things go and what the framework and its packages already do.",
     "type": "library",
     "license": "MIT",
     "authors": [

@@ -1,0 +1,6 @@
+# Left out of the package Composer installs: only the guides and the license go into vendor/.
+.gitignore     export-ignore
+.gitattributes export-ignore
+CHANGELOG.md   export-ignore
+# Guides still being written: kept in the repository, not shipped until they move out of drafts/.
+/drafts        export-ignore
