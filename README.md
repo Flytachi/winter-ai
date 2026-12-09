@@ -28,6 +28,8 @@ composer require --dev flytachi/winter-ai
 | [`INDEX.md`](INDEX.md) | **the entry point:** which guides are required, which apply when, and the rules that always hold |
 | [`base/architecture.md`](base/architecture.md) | where things go: the folders, how classes are named, and the layouts — by layer, by feature, modules, roots per client |
 | [`base/knowledge-base.md`](base/knowledge-base.md) | what already exists — in the kernel, in the packages, in components and SDKs — and in which order to recommend it |
+| [`base/conventions.md`](base/conventions.md) | how the code is written: camelCase and snake_case, a thin controller, responses (`JsonSerializable`, `Dto/`), entities, services, errors, configs |
+| [`base/code-style.md`](base/code-style.md) | how the code is formatted: comments, attributes, wrapping of calls and arrays |
 
 `base/` is the reference, read always. Other folders hold detailed material on single
 topics; the assistant reads them when `INDEX.md` or a guide from `base/` links to them.

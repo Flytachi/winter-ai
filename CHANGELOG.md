@@ -6,6 +6,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-10
+
+### Added
+
+- **`base/conventions.md`** — how code is written in a Winter project, by the author's
+  reference code: camelCase in code and snake_case at the database, with the border in the
+  service; a thin controller, one line per action; responses — `JsonSerializable` on the
+  entity for another shape of the same entity, a class in `Dto/` for a set of data of its
+  own (filled by a query or assembled with `from()`); a default value on an entity only when
+  it is real; foreign keys with `#[ForeignRepo]`; `find()` / `get()`, create through the
+  entity, update through the model or with an array of the changed columns; errors thrown by
+  the service, the response built by the kernel; `#[Autowired]` and the names of injected
+  properties; a simple DB / Redis config and how to extend it.
+- **`base/code-style.md`** — how code is formatted: no `strict_types`; comments only for
+  what the code does not show, annotations kept, the element type of a collection always
+  written; attributes on their own lines; wrapping of calls by meaning and length; arrays.
+- Both guides are required in `INDEX.md`.
+
+### Changed
+
+- **`INDEX.md`, rule 1** — the guides are the author's usual patterns, not the only right
+  way: the project's own code and decisions come first, and the examples do not cover load,
+  locking or edge cases — those are decided for the task, with the developer.
+
 ## [1.1.0] — 2026-12-09
 
 ### Added
@@ -40,6 +64,7 @@ All notable changes to this project are documented here. The format follows
   recommend it: the kernel, packages, components (services and the frontend), SDKs; what
   to use for each need, with its documentation page; what not to write on your own.
 
-[Unreleased]: https://github.com/flytachi/winter-ai/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/flytachi/winter-ai/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/flytachi/winter-ai/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/flytachi/winter-ai/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/flytachi/winter-ai/releases/tag/v1.0.0

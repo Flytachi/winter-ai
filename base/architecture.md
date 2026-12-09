@@ -1,7 +1,7 @@
 # Architecture: where things go
 
 How folders are laid out in a Winter project and how classes are named. Placement only;
-how the code itself is written is in a separate guide.
+how the code itself is written — `conventions.md`, how it is formatted — `code-style.md`.
 
 In the examples the project's namespace is `Main\` → the folder `main/` (`composer.json`,
 `autoload.psr-4`). A project may have its own — check its `composer.json`.

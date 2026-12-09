@@ -16,6 +16,8 @@ The guides are next to this file, in `vendor/flytachi/winter-ai/`:
 | --- | --- |
 | `base/architecture.md` | where things go in a project and how classes are named |
 | `base/knowledge-base.md` | what already exists in the kernel, packages, components and SDKs — and what to recommend first |
+| `base/conventions.md` | how the code is written: names, controllers, responses, entities, services, errors, wiring |
+| `base/code-style.md` | how the code is formatted: comments, attributes, wrapping of calls and arrays |
 
 ## When it applies
 
@@ -23,8 +25,11 @@ None yet.
 
 ## Rules that always hold
 
-1. **The project comes before the guides.** If the project's `AGENTS.md` says otherwise
-   than a guide, the project is right: it holds the project's own decisions.
+1. **The project comes before the guides.** The guides are the author's usual patterns and
+   examples, not the only right way. If the project's `AGENTS.md` or its code does it
+   otherwise, the project is right: it holds the project's own decisions. The examples show
+   the shape and do not cover every case — load, locking, edge cases are decided for the
+   task at hand, with the developer.
 2. **Ask, do not invent.** A new folder, a new pattern, a choice between two ways, anything
    that is in neither the guides nor the project's code — stop and ask, one question at a
    time, with your recommendation.
