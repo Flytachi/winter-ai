@@ -65,7 +65,6 @@ The same for a property declared in the constructor — each attribute on its ow
 
 ```php
 public function __construct(
-    #[Required]
     #[NotBlank]
     #[Size(2, 120)]
     public readonly string $name,

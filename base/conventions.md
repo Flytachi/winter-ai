@@ -28,7 +28,6 @@ entity, and where the style of the name changes.
 final class OrderRequest
 {
     public function __construct(
-        #[Required]
         #[Positive]
         public readonly int $productId,
         // …
@@ -110,6 +109,271 @@ class ProductController extends Controller
   kernel builds the response (see [Errors](#errors)).
 - The request body is a `…Request` class with `#[RequestJson, Valid]`: it reaches the
   method already validated.
+
+## Requests and validation
+
+### The request class
+
+A request is a `final` class in `Requests/` with `public readonly` fields in the
+constructor. Validation attributes sit on the field itself, each on its own line. Fields are
+camelCase (see [Names](#names)).
+
+```php
+final class ProductRequest
+{
+    public function __construct(
+        #[NotBlank]
+        #[Size(2, 120)]
+        public readonly string $name,
+
+        #[Regex('/^\d{1,10}(\.\d{1,2})?$/', message: 'must be an amount, e.g. 19.90')]
+        public readonly string $price,
+
+        #[PositiveOrZero]
+        public readonly int $stock = 0,
+    ) {
+    }
+}
+```
+
+The controller takes it with `#[RequestJson, Valid]`. It reaches the method already
+validated; when validation fails, the kernel answers `422` with the errors by field.
+
+When every field is `readonly`, the whole class can be `readonly`, and then `readonly` is not
+written on each field:
+
+```php
+final readonly class RestockItemRequest
+{
+    public function __construct(
+        #[Positive]
+        public int $productId,
+
+        #[Positive]
+        public int $quantity,
+    ) {
+    }
+}
+```
+
+Both are fine; the kernel builds them the same way. In a `readonly` class every property must
+be typed and `readonly`; static methods (as for `#[Assert]`) do not get in its way.
+
+### A required field — without `#[Required]`
+
+A field without `?` and without a default value is already required: when it is missing,
+the answer is `422 is required`. `#[Required]` adds nothing there. It is needed only on a
+field that may be empty (`?int`) or has a default value, yet must still be sent.
+
+A default value only when it is real, like `$stock = 0`. When there is no real default,
+none is set, so the client has to send the field.
+
+### One request for create and update
+
+`create` and `update` take the same `ProductRequest`: a `PUT` sends the whole object, the
+same fields with the same rules.
+
+### An action — its own small request
+
+An action on an object is not an update. It gets its own request and its own route, with
+the one or two fields it needs:
+
+```php
+final class RestockRequest
+{
+    public function __construct(
+        #[Positive]
+        public readonly int $quantity,
+    ) {
+    }
+}
+```
+
+```php
+#[PostMapping('{id:\d+}/restock')]
+public function restock(#[PathVariable] int $id, #[RequestJson, Valid] RestockRequest $request): ResponseEntity
+{
+    return ResponseEntity::ok(
+        $this->service->restock($id, $request)
+    );
+}
+```
+
+### The filters of a list — a request from the query
+
+When a list takes more than a couple of parameters, they are gathered into a class taken
+with `#[RequestQuery, Valid]`. Every field is optional: pagination with default values,
+filters `null` when not given.
+
+```php
+final class OrderListRequest
+{
+    public function __construct(
+        #[Min(1)]
+        public readonly int $page = 1,
+
+        #[Min(1)]
+        #[Max(100)]
+        public readonly int $size = 20,
+
+        public readonly ?OrderStatus $status = null,
+
+        #[Positive]
+        public readonly ?int $productId = null,
+
+        #[Assert(PeriodRequest::class . '::ordered')]
+        public readonly ?PeriodRequest $created = null,
+    ) {
+    }
+}
+```
+
+```php
+#[GetMapping]
+public function list(#[RequestQuery, Valid] OrderListRequest $request): ResponseEntity
+{
+    return ResponseEntity::ok(
+        $this->service->list($request)
+    );
+}
+```
+
+- The kernel casts the types itself: enums (`?status=paid`), dates, numbers. A wrong value
+  is a `422`.
+- The kernel matches query names itself (since 4.8.4): `?productId=`, `?product_id=` and
+  `?product-id=` all reach the same field.
+- A nested object arrives as `?created[from]=2026-12-01&created[to]=2026-12-31`.
+
+In the service a filter that was not given becomes `null`, and `Qb::and` skips `null`:
+
+```php
+->where(Qb::and(
+    $request->status ? Qb::eq('o.status', $request->status->value) : null,
+    $request->productId ? Qb::eq('o.product_id', $request->productId) : null,
+    $request->created?->from ? Qb::gte('o.created_at', $request->created->from->format('Y-m-d H:i:s')) : null,
+    $request->created?->to ? Qb::lte('o.created_at', $request->created->to->format('Y-m-d H:i:s')) : null,
+))
+```
+
+### A nested object
+
+A field whose type is another request class is validated whole: its attributes run
+**without `#[Valid]` on the field**. Its errors come with a path: `created.from`.
+
+A check across the nested object's fields (`from` not after `to`) is an `#[Assert]` on the
+field itself: the function receives the whole object.
+
+```php
+final class PeriodRequest
+{
+    public function __construct(
+        public readonly ?DateTimeImmutable $from = null,
+        public readonly ?DateTimeImmutable $to = null,
+    ) {
+    }
+
+    public static function ordered(mixed $period, string $field): ?string
+    {
+        return $period?->from && $period?->to && $period->from > $period->to
+            ? 'from must not be after to'
+            : null;
+    }
+}
+```
+
+### A list of objects — `#[ListOf]`
+
+An array of objects is described with `#[ListOf(Element::class)]`, and the docblock says
+`@param list<Element>`, so the IDE and the analyser know the element type:
+
+```php
+final class BulkRestockRequest
+{
+    /** @param list<RestockItemRequest> $items */
+    public function __construct(
+        #[ListOf(RestockItemRequest::class)]
+        #[Size(1, 100)]
+        #[Assert(self::class . '::distinctProducts')]
+        public readonly array $items,
+    ) {
+    }
+
+    public static function distinctProducts(mixed $items, string $field): ?string
+    {
+        $ids = array_map(fn(RestockItemRequest $item) => $item->productId, $items);
+        return count($ids) === count(array_unique($ids)) ? null : 'must not repeat a product';
+    }
+}
+```
+
+```php
+final class RestockItemRequest
+{
+    public function __construct(
+        #[Positive]
+        public readonly int $productId,
+
+        #[Positive]
+        public readonly int $quantity,
+    ) {
+    }
+}
+```
+
+- Every element is always validated. Its errors come with an index: `items[1].quantity`.
+- **The elements first, the list after** (since 4.8.5). While the elements have errors, the
+  response names only them. `#[Size]` and `#[Assert]` on the list itself are checked after,
+  over the whole list that was sent.
+- `Size` on a list limits the number of elements: an empty list and one too long are cut off
+  before the service.
+
+### A check of your own — `#[Assert]`
+
+The check is a `public static` method with the signature
+`(mixed $value, string $field): ?string`. It returns the error text, or `null` when all is
+well. It is referenced as `self::class . '::method'` (or `Other::class . '::method'`), not as
+a string with the class name: that way the IDE and a rename find it.
+
+The method lives in the request class it belongs to. When the check is about a nested
+object, like `ordered`, it lives in that object's class.
+
+### The border: the request checks the shape, the service checks the database
+
+The request checks only what the data itself shows: type, presence, range, format, the
+relation between fields, repeats in a list. Everything that needs the database is the
+service's:
+
+- whether the product exists — a `404` from the service
+  (`$this->productService->get($request->productId)`);
+- whether there is enough stock — a `ClientError` from the service;
+- whether a name is unique — the service as well.
+
+A request never goes to the database: a validation attribute knows nothing of repositories.
+
+For example, in a bulk restock the request cuts off an empty list and repeated products, and
+the service finds each product within one transaction. An unknown product is a `404`, and
+no stock changes.
+
+```php
+/**
+ * @return list<Product>
+ * @throws NotFoundException
+ */
+public function bulkRestock(BulkRestockRequest $request): array
+{
+    // All or none: an unknown product leaves every stock as it was.
+    $this->repo->db()->transaction(function () use ($request) {
+        foreach ($request->items as $item) {
+            $model = $this->get($item->productId);
+            $this->repo->update(['stock' => $model->stock + $item->quantity], Qb::eq('id', $model->id));
+        }
+    });
+    return array_map(
+        fn($item) => $this->get($item->productId),
+        $request->items,
+    );
+}
+```
 
 ## Responses
 

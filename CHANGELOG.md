@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-21
+
+### Added
+
+- **Requests and validation** in `base/conventions.md`: the request class (a `readonly`
+  class when every field is `readonly`); a field without `?` and without a default is
+  already required, so no `#[Required]` on it; one request for create and update; an action
+  gets its own small request; the filters of a list as a `#[RequestQuery, Valid]` request,
+  with `Qb::and` skipping the filters not given; a nested object, validated without
+  `#[Valid]`, with a cross-field `#[Assert]`; `#[ListOf]` with `@param list<…>`, the
+  elements checked before the list; `#[Assert]` methods referenced as
+  `self::class . '::method'`; the border — the request checks the shape, the service checks
+  the database.
+
+### Changed
+
+- The `#[Required]` on a non-nullable field without a default is gone from the examples in
+  `base/conventions.md` and `base/code-style.md`: such a field is required as it is.
+
 ## [1.2.0] — 2026-12-10
 
 ### Added
@@ -64,7 +83,8 @@ All notable changes to this project are documented here. The format follows
   recommend it: the kernel, packages, components (services and the frontend), SDKs; what
   to use for each need, with its documentation page; what not to write on your own.
 
-[Unreleased]: https://github.com/flytachi/winter-ai/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/flytachi/winter-ai/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/flytachi/winter-ai/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/flytachi/winter-ai/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/flytachi/winter-ai/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/flytachi/winter-ai/releases/tag/v1.0.0
