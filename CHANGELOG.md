@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **No comma after the last element of an array** on several lines either
+  (`base/code-style.md`), as after the last argument or parameter since 1.5.0. Every
+  example in `base/` and `database/` follows it. An example in `base/conventions.md` that
+  passed an array and a condition on one line is wrapped by the rule of 1.5.0.
+
 ## [1.5.0] — 2026-12-22
 
 ### Added

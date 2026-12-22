@@ -155,8 +155,8 @@ return Wrapper::paginator(
 );
 ```
 
-**No comma after the last argument or parameter** when they are on several lines — the
-closing bracket ends the list. The same in a constructor:
+**No comma after the last argument, parameter or element** when they are on several lines —
+the closing bracket ends the list. The same in a constructor:
 
 ```php
 public function __construct(
@@ -169,18 +169,18 @@ public function __construct(
 }
 ```
 
-An array keeps the comma after its last element (below).
+And in an array (below).
 
 ## Arrays
 
-**An array of several elements — on several lines:** each element on its own line, a comma
+**An array of several elements — on several lines:** each element on its own line, no comma
 after the last:
 
 ```php
 return [
     'name' => $request->name,
     'price' => $request->price,
-    'stock' => $request->stock,
+    'stock' => $request->stock
 ];
 ```
 

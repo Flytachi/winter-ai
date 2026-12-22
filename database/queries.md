@@ -103,7 +103,7 @@ return $this->productRepo
         'COALESCE(s.quantity, 0) AS "soldQuantity"',
         'COALESCE(r.quantity, 0) AS "reservedQuantity"',
         'p.stock - COALESCE(r.quantity, 0) AS "available"',
-        'RANK() OVER (ORDER BY COALESCE(s.quantity, 0) DESC) AS "rank"',
+        'RANK() OVER (ORDER BY COALESCE(s.quantity, 0) DESC) AS "rank"'
     ]))
     ->as('p')
     ->joinLeft('sold s', 's.product_id = p.id')
@@ -132,7 +132,7 @@ $days = MainDbConfig::cte()
     ->select("generate_series(CAST(:from AS date), CAST(:to AS date), interval '1 day')::date AS day")
     ->binding([
         new CDOBind('from', $from->format('Y-m-d')),
-        new CDOBind('to', $to->format('Y-m-d')),
+        new CDOBind('to', $to->format('Y-m-d'))
     ]);
 
 $sales = OrderRepository::instance()

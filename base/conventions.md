@@ -54,7 +54,7 @@ class Product implements JsonSerializable
             'name' => $this->name,
             'price' => $this->price,
             'stock' => $this->stock,
-            'createdAt' => $this->created_at ? new DateTimeImmutable($this->created_at)->format(DATE_ATOM) : null,
+            'createdAt' => $this->created_at ? new DateTimeImmutable($this->created_at)->format(DATE_ATOM) : null
         ];
     }
 }
@@ -718,9 +718,9 @@ class Product implements JsonSerializable
             'price' => $this->price,
             'round' => [
                 'step' => $this->round_step,
-                'value' => $this->round_value,
+                'value' => $this->round_value
             ],
-            'createdAt' => $this->created_at ? new DateTimeImmutable($this->created_at)->format(DATE_ATOM) : null,
+            'createdAt' => $this->created_at ? new DateTimeImmutable($this->created_at)->format(DATE_ATOM) : null
         ];
     }
 }
@@ -1250,10 +1250,13 @@ public function close(int $id): Order
 {
     $model = $this->get($id);
     // the rules of closing: $model->status, …
-    $this->repo->update([
-        'status' => OrderStatus::Closed->value,
-        'last_update' => TimeTool::now()->format('Y-m-d H:i:s'),
-    ], Qb::eq('id', $id));
+    $this->repo->update(
+        [
+            'status' => OrderStatus::Closed->value,
+            'last_update' => TimeTool::now()->format('Y-m-d H:i:s')
+        ],
+        Qb::eq('id', $id)
+    );
     return $this->get($id);
 }
 ```
