@@ -16,7 +16,7 @@ The guides are next to this file, in `vendor/flytachi/winter-ai/`:
 | --- | --- |
 | `base/architecture.md` | where things go in a project and how classes are named |
 | `base/knowledge-base.md` | what already exists in the kernel, packages, components and SDKs — and what to recommend first |
-| `base/conventions.md` | how the code is written: names, controllers, responses, entities, services, errors, wiring |
+| `base/conventions.md` | how the code is written: a reference CRUD, names, controllers, responses, entities, services, errors, wiring |
 | `base/code-style.md` | how the code is formatted: comments, attributes, wrapping of calls and arrays |
 
 ## When it applies

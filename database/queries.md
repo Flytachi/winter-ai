@@ -35,7 +35,7 @@ condition is not put together piece by piece with `if`.
 ->where(Qb::and(
     Qb::eq('o.status', OrderStatus::Done->value),
     $from ? Qb::gte('o.created_at', $from->format('Y-m-d H:i:s')) : null,
-    $to ? Qb::lte('o.created_at', $to->format('Y-m-d H:i:s')) : null,
+    $to ? Qb::lte('o.created_at', $to->format('Y-m-d H:i:s')) : null
 ))
 ```
 

@@ -67,7 +67,7 @@ The same for a property declared in the constructor — each attribute on its ow
 public function __construct(
     #[NotBlank]
     #[Size(2, 120)]
-    public readonly string $name,
+    public readonly string $name
 ) {
 }
 ```
@@ -77,6 +77,22 @@ public function __construct(
 
 ```php
 public function show(#[PathVariable] int $id): ResponseEntity
+```
+
+**Two or more parameters with attributes — each parameter on its own line**, and
+`): ResponseEntity {` on the line of the closing bracket:
+
+```php
+public function update(
+    #[PathVariable] int $id,
+    #[RequestJson, Valid] ProductRequest $request
+): ResponseEntity {
+```
+
+not one long line:
+
+```php
+public function update(#[PathVariable] int $id, #[RequestJson, Valid] ProductRequest $request): ResponseEntity   // ✗
 ```
 
 ## Calls
@@ -90,6 +106,25 @@ $this->repo->delete(Qb::eq('id', $id));
 $this->repo->update($model, Qb::eq('id', $id));
 return ResponseEntity::ok($product);
 ```
+
+**An array and something else among the arguments — each argument on its own line:** what
+changes and where it changes are then read apart:
+
+```php
+$this->repo->update(
+    ['stock' => $model->stock + $request->quantity],
+    Qb::eq('id', $id)
+);
+```
+
+not
+
+```php
+$this->repo->update(['stock' => $model->stock + $request->quantity], Qb::eq('id', $id));   // ✗
+```
+
+Both this and the rule of parameters above come to one: a line is read by the eye, not by
+scrolling. Several parts of different meaning on one line — each gets a line of its own.
 
 **Different logic in one expression — the inner call on its own line.** A response that
 wraps a service call is two different things:
@@ -106,19 +141,35 @@ brackets stay together:
 ```php
 $this->repo->delete(Qb::and(
     Qb::eq('id', $id),
-    Qb::eq('is_public', false),
+    Qb::eq('is_public', false)
 ));
 ```
 
-Several arguments, one of them a call — each on its own line, a comma after the last:
+Several arguments, one of them a call — each on its own line:
 
 ```php
 return Wrapper::paginator(
     $this->repo->orderBy('id DESC'),
     limit: $size,
-    page: $page,
+    page: $page
 );
 ```
+
+**No comma after the last argument or parameter** when they are on several lines — the
+closing bracket ends the list. The same in a constructor:
+
+```php
+public function __construct(
+    #[Positive]
+    public int $productId,
+
+    #[Positive]
+    public int $quantity
+) {
+}
+```
+
+An array keeps the comma after its last element (below).
 
 ## Arrays
 

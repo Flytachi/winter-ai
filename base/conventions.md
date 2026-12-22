@@ -10,6 +10,321 @@ case: load, locking, edge cases — the developer and the assistant decide them 
 hand. Each pattern comes with its reason: knowing the reason, you can see when it does not
 fit.
 
+## A reference CRUD
+
+One whole example — a product: create, read, list, update, delete. Five files, one per
+layer, in the order they are written. Under each — briefly why it is so; in detail — in the
+section it links to. A new entity with a CRUD is written after this example, unless the
+project does it otherwise.
+
+| File | What is in it |
+| --- | --- |
+| `Entities/Product.php` | the table, and how a product looks in a response |
+| `Repositories/ProductRepository.php` | the entity, its table and its database tied together |
+| `Requests/Products/ProductRequest.php` | what comes in to create and to update, and its checks |
+| `Services/ProductService.php` | reading, writing and the rules |
+| `Controllers/ProductController.php` | the routes and the response codes |
+
+### The entity
+
+```php
+#[Table]
+class Product implements JsonSerializable
+{
+    #[BigId]
+    public ?int $id = null;
+
+    #[Varchar(120)]
+    public string $name;
+
+    #[Decimal(12, 2)]
+    public string $price;
+
+    #[Integer]
+    public int $stock = 0;
+
+    #[Timestamp]
+    #[DefaultVal('CURRENT_TIMESTAMP')]
+    public ?string $created_at = null;
+
+    public function jsonSerialize(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'price' => $this->price,
+            'stock' => $this->stock,
+            'createdAt' => $this->created_at ? new DateTimeImmutable($this->created_at)->format(DATE_ATOM) : null,
+        ];
+    }
+}
+```
+
+- The properties are the columns, in `snake_case`; the response is in `camelCase` (see
+  [Names](#names)).
+- `id` and `created_at` are `null`: the database fills them.
+- Money — `Decimal` and a string; a date in the response — ISO 8601.
+- In detail — "Entities and repositories", "Responses".
+
+### The repository
+
+```php
+#[Singleton]
+/** @extends Repository<Product> */
+class ProductRepository extends Repository
+{
+    public static string $table = 'products';
+    protected string $entityClassName = Product::class;
+    protected string $dbConfigClassName = MainDbConfig::class;
+}
+```
+
+Empty — simple queries are written in the service. A method of its own comes when a query
+repeats or is complex ("Where a query lives").
+
+### The request
+
+```php
+final readonly class ProductRequest
+{
+    public function __construct(
+        #[NotBlank]
+        #[Size(2, 120)]
+        public string $name,
+
+        #[Regex('/^\d{1,10}(\.\d{1,2})?$/', message: 'must be an amount, e.g. 19.90')]
+        public string $price,
+
+        #[PositiveOrZero]
+        public int $stock = 0
+    ) {
+    }
+}
+```
+
+- One request to create and to update: the fields are the same.
+- The request checks the shape of the data; whether the record exists and may be changed —
+  the service checks.
+- In detail — "Requests and validation".
+
+### The service
+
+```php
+#[Singleton]
+final class ProductService
+{
+    #[Autowired]
+    private ProductRepository $repo;
+
+    /** @return WrapResult<Product> */
+    public function list(int $page, int $size): WrapResult
+    {
+        return Wrapper::paginator(
+            $this->repo->orderBy('id DESC'),
+            limit: $size,
+            page: $page
+        );
+    }
+
+    public function find(int $id): ?Product
+    {
+        return $this->repo->findById($id);
+    }
+
+    /** @throws NotFoundException */
+    public function get(int $id): Product
+    {
+        return $this->find($id) ?? throw new NotFoundException("Product {$id} not found");
+    }
+
+    public function create(ProductRequest $request): Product
+    {
+        $model = new Product();
+        $model->name = $request->name;
+        $model->price = $request->price;
+        $model->stock = $request->stock;
+        $model->id = $this->repo->insert($model);
+        return $this->get((int) $model->id);
+    }
+
+    /** @throws NotFoundException */
+    public function update(int $id, ProductRequest $request): Product
+    {
+        $model = $this->get($id);
+        $model->name = $request->name;
+        $model->price = $request->price;
+        $model->stock = $request->stock;
+        $this->repo->update($model, Qb::eq('id', $id));
+        return $this->get($id);
+    }
+
+    /** @throws NotFoundException|ClientError */
+    public function delete(int $id): void
+    {
+        $this->get($id);
+        $this->mustHaveNoOrders($id);
+        $this->repo->delete(Qb::eq('id', $id));
+    }
+
+    /** @throws ClientError */
+    private function mustHaveNoOrders(int $id): void
+    {
+        $hasOrders = OrderRepository::instance()
+            ->where(Qb::eq('product_id', $id))
+            ->exists();
+        if ($hasOrders) {
+            throw new ClientError("Product {$id} has orders and cannot be deleted");
+        }
+    }
+}
+```
+
+- `get()` — when the record must be there (`404` if not); `find()` — when "not there" is an
+  ordinary answer.
+- Create and update through the entity; after the write — `get()`, to return what the
+  database filled in.
+- Delete — `get()` first (`404`), then the rule. Orders refer to a product: without the rule
+  the database would refuse by itself (the foreign key), but the answer would be a `500`
+  with the database's error text. The rule gives a `409` with a clear text.
+- The orders are checked through `OrderRepository::instance()`, not through `OrderService`:
+  `OrderService` already depends on `ProductService`, and a dependency back would close a
+  circle. Another one's repository is taken only for a query.
+- In detail — "Services".
+
+### The controller
+
+```php
+#[RequestMapping('products')]
+class ProductController extends Controller
+{
+    #[Autowired]
+    private ProductService $service;
+
+    #[GetMapping]
+    public function list(
+        #[RequestParam, Min(1)] int $page = 1,
+        #[RequestParam, Min(1), Max(100)] int $size = 20
+    ): ResponseEntity {
+        return ResponseEntity::ok(
+            $this->service->list($page, $size)
+        );
+    }
+
+    #[GetMapping('{id:\d+}')]
+    public function show(#[PathVariable] int $id): ResponseEntity
+    {
+        return ResponseEntity::ok(
+            $this->service->get($id)
+        );
+    }
+
+    #[PostMapping]
+    public function create(#[RequestJson, Valid] ProductRequest $request): ResponseEntity
+    {
+        return ResponseEntity::created(
+            $this->service->create($request)
+        );
+    }
+
+    #[PutMapping('{id:\d+}')]
+    public function update(
+        #[PathVariable] int $id,
+        #[RequestJson, Valid] ProductRequest $request
+    ): ResponseEntity {
+        return ResponseEntity::ok(
+            $this->service->update($id, $request)
+        );
+    }
+
+    #[DeleteMapping('{id:\d+}')]
+    public function delete(#[PathVariable] int $id): ResponseEntity
+    {
+        $this->service->delete($id);
+        return ResponseEntity::noContent();
+    }
+}
+```
+
+- Thin: take, hand to the service, return the response with its code.
+- A list without filters — `page` and `size` through `#[RequestParam]`. Once there are
+  filters — a request class of its own from the query ("The filters of a list").
+- In detail — "Controllers", "Response codes".
+
+### What the API answers
+
+`POST /products` with `{"name": "Tea cup", "price": "3.20", "stock": 12}` — `201`:
+
+```json
+{
+  "id": 25,
+  "name": "Tea cup",
+  "price": "3.20",
+  "stock": 12,
+  "createdAt": "2026-12-22T13:59:42+00:00"
+}
+```
+
+`GET /products/24` — `200`, the same view. `PUT /products/24` — `200`, the product after the
+change.
+
+`GET /products?page=1&size=2` — `200`:
+
+```json
+{
+  "meta": {
+    "current": 1,
+    "size": 2,
+    "total": 2,
+    "pages": 1,
+    "previous": null,
+    "next": null
+  },
+  "data": [
+    {
+      "id": 24,
+      "name": "Tea cup",
+      "price": "3.50",
+      "stock": 10,
+      "createdAt": "2026-12-22T13:59:31+00:00"
+    },
+    {
+      "id": 1,
+      "name": "Lab mug",
+      "price": "4.50",
+      "stock": 10,
+      "createdAt": "2026-12-09T20:11:45+00:00"
+    }
+  ]
+}
+```
+
+`POST /products` with `{"name": "", "price": "abc"}` — `422`:
+
+```json
+{
+  "code": 422,
+  "message": "Validation failed",
+  "errors": {
+    "name": ["must not be blank", "size must be between 2 and 120"],
+    "price": ["must be an amount, e.g. 19.90"]
+  }
+}
+```
+
+`GET /products/999999` — `404`:
+
+```json
+{ "code": 404, "message": "Product 999999 not found" }
+```
+
+`DELETE /products/1`, the product has orders — `409`:
+
+```json
+{ "code": 409, "message": "Product 1 has orders and cannot be deleted" }
+```
+
+`DELETE /products/24` — `204`, no body.
+
 ## Names
 
 ### camelCase in code, snake_case at the database
@@ -64,7 +379,7 @@ class ProductController extends Controller
     #[GetMapping]
     public function list(
         #[RequestParam, Min(1)] int $page = 1,
-        #[RequestParam, Min(1), Max(100)] int $size = 20,
+        #[RequestParam, Min(1), Max(100)] int $size = 20
     ): ResponseEntity {
         return ResponseEntity::ok(
             $this->service->list($page, $size)
@@ -130,7 +445,7 @@ final class ProductRequest
         public readonly string $price,
 
         #[PositiveOrZero]
-        public readonly int $stock = 0,
+        public readonly int $stock = 0
     ) {
     }
 }
@@ -150,7 +465,7 @@ final readonly class RestockItemRequest
         public int $productId,
 
         #[Positive]
-        public int $quantity,
+        public int $quantity
     ) {
     }
 }
@@ -183,7 +498,7 @@ final class RestockRequest
 {
     public function __construct(
         #[Positive]
-        public readonly int $quantity,
+        public readonly int $quantity
     ) {
     }
 }
@@ -222,7 +537,7 @@ final class OrderListRequest
         public readonly ?int $productId = null,
 
         #[Assert(PeriodRequest::class . '::ordered')]
-        public readonly ?PeriodRequest $created = null,
+        public readonly ?PeriodRequest $created = null
     ) {
     }
 }
@@ -251,7 +566,7 @@ In the service a filter that was not given becomes `null`, and `Qb::and` skips `
     $request->status ? Qb::eq('o.status', $request->status->value) : null,
     $request->productId ? Qb::eq('o.product_id', $request->productId) : null,
     $request->created?->from ? Qb::gte('o.created_at', $request->created->from->format('Y-m-d H:i:s')) : null,
-    $request->created?->to ? Qb::lte('o.created_at', $request->created->to->format('Y-m-d H:i:s')) : null,
+    $request->created?->to ? Qb::lte('o.created_at', $request->created->to->format('Y-m-d H:i:s')) : null
 ))
 ```
 
@@ -268,7 +583,7 @@ final class PeriodRequest
 {
     public function __construct(
         public readonly ?DateTimeImmutable $from = null,
-        public readonly ?DateTimeImmutable $to = null,
+        public readonly ?DateTimeImmutable $to = null
     ) {
     }
 
@@ -294,7 +609,7 @@ final class BulkRestockRequest
         #[ListOf(RestockItemRequest::class)]
         #[Size(1, 100)]
         #[Assert(self::class . '::distinctProducts')]
-        public readonly array $items,
+        public readonly array $items
     ) {
     }
 
@@ -314,7 +629,7 @@ final class RestockItemRequest
         public readonly int $productId,
 
         #[Positive]
-        public readonly int $quantity,
+        public readonly int $quantity
     ) {
     }
 }
@@ -370,7 +685,7 @@ public function bulkRestock(BulkRestockRequest $request): array
     });
     return array_map(
         fn($item) => $this->get($item->productId),
-        $request->items,
+        $request->items
     );
 }
 ```
@@ -481,7 +796,7 @@ public function list(int $page, int $size): WrapResult
             ->orderBy('o.id DESC'),
         limit: $size,
         page: $page,
-        entityClassName: OrderListItem::class,
+        entityClassName: OrderListItem::class
     );
 }
 ```
@@ -497,7 +812,7 @@ final readonly class OrderDetail
         public int $id,
         public int $quantity,
         public string $status,
-        public Product $product,
+        public Product $product
     ) {
     }
 
@@ -507,7 +822,7 @@ final readonly class OrderDetail
             $order->id,
             $order->quantity,
             $order->status,
-            $product,
+            $product
         );
     }
 }
@@ -520,7 +835,7 @@ public function detail(int $id): OrderDetail
     $order = $this->get($id);
     return OrderDetail::from(
         $order,
-        $this->productService->get($order->product_id),
+        $this->productService->get($order->product_id)
     );
 }
 ```
@@ -621,7 +936,7 @@ public static function from(Order $order, Product $product): self
         $order->quantity,
         $order->status,
         new DateTimeImmutable($order->created_at)->format(DATE_ATOM),
-        $product,
+        $product
     );
 }
 ```

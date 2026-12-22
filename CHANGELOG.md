@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-22
+
+### Added
+
+- **A reference CRUD** — the first section of `base/conventions.md`: one whole example, a
+  product, in five files (entity, repository, request, service, controller), each with why
+  it is so and a link to the section in detail, and what the API answers — `201`, `200`
+  with `{meta, data}`, `422`, `404`, `409`, `204`. Deleting a product that orders refer to
+  is a rule of the service (`mustHaveNoOrders()`, `409`), not a `500` from the foreign key.
+- **Wrapping** in `base/code-style.md`: two or more parameters with attributes — each on
+  its own line, `): ResponseEntity {` on the closing line; a call with an array and another
+  argument (`update([...], Qb::eq(...))`) — each argument on its own line.
+
+### Changed
+
+- **No comma after the last argument or parameter** of a list on several lines
+  (`base/code-style.md`); an array keeps it. Every example in `base/` and `database/`
+  follows it.
+
 ## [1.4.0] — 2026-12-22
 
 ### Added
@@ -123,7 +142,8 @@ All notable changes to this project are documented here. The format follows
   recommend it: the kernel, packages, components (services and the frontend), SDKs; what
   to use for each need, with its documentation page; what not to write on your own.
 
-[Unreleased]: https://github.com/flytachi/winter-ai/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/flytachi/winter-ai/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/flytachi/winter-ai/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/flytachi/winter-ai/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/flytachi/winter-ai/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/flytachi/winter-ai/compare/v1.1.0...v1.2.0
