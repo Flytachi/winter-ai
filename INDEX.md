@@ -21,7 +21,9 @@ The guides are next to this file, in `vendor/flytachi/winter-ai/`:
 
 ## When it applies
 
-None yet.
+| Guide | Read it when |
+| --- | --- |
+| `database/queries.md` | you write a query beyond `findById`/`findBy`: a join, aggregates, a subquery, a CTE, a report |
 
 ## Rules that always hold
 

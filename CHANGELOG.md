@@ -6,6 +6,46 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-22
+
+### Added
+
+- **Responses** in `base/conventions.md`, continued: the response code for each action
+  (`ok()`, `created()`, `noContent()`, `accepted()`), the object returned whole and read
+  anew after a write, no `Location` header; errors in the response — `422` from the kernel,
+  `404` with `NotFoundException`, `409` with `ClientError`; lists page by page through
+  `Wrapper::paginator` as `{meta, data}`, a plain array only for what will not grow; dates
+  in ISO 8601 — in `jsonSerialize()`, in a `Dto` factory, with a property hook in a `Dto`
+  filled by a query.
+- **Entities and repositories** in `base/conventions.md`, continued: a whole entity — the
+  order of the properties, `id` left `null` for the database, a default value on the
+  property and `#[DefaultVal]` only for a database expression, a date the database sets; an
+  enum in a column as a string (`->value`) with `#[CheckEnum]`; money as `Decimal` and a
+  string; the repository — `#[Singleton]` (safe, ppa keeps a query's state per coroutine),
+  `@extends Repository<X>`, the table in the plural, no properties holding query data; a
+  simple query in the service, a frequent or complex one as a method of the repository.
+- **Services** in `base/conventions.md`, continued: the service class — `#[Singleton]`, no
+  properties holding request data, no knowledge of HTTP; another service's data and actions
+  through that service, not its repository, dependencies one way; a rule as a private method
+  named after it (`mustBeNew()`), throwing `ClientError`; a transaction — opened by the
+  scenario method, no nesting, covering the repositories of the same database config,
+  checks before and the reading after, nothing long inside; a note that a transaction alone
+  does not stop a parallel request.
+- **`database/queries.md`** — a new guide, listed in `INDEX.md` under "When it applies": how
+  a query is built with the ppa builder. Values only as parameters (`Qb`, `binding()` with
+  `CDOBind`); optional filters as `null` inside `Qb::and`; a set of fields into a class from
+  `Dto/`, quoted camelCase names, a zero of money with its type; subqueries and CTEs on an
+  object of their own, not on the injected singleton; a heavy report — one CTE per source,
+  each table read once, joined with `LEFT JOIN`, instead of a subquery per row;
+  `MainDbConfig::cte()` for a quick test and for a source without a table
+  (`generate_series`, `VALUES`), the repository for a query that stays; a query for one
+  database marked in its comment.
+
+### Changed
+
+- The examples of `Product::jsonSerialize()` and `OrderListItem` give `createdAt` in
+  ISO 8601.
+
 ## [1.3.0] — 2026-12-21
 
 ### Added
@@ -83,7 +123,8 @@ All notable changes to this project are documented here. The format follows
   recommend it: the kernel, packages, components (services and the frontend), SDKs; what
   to use for each need, with its documentation page; what not to write on your own.
 
-[Unreleased]: https://github.com/flytachi/winter-ai/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/flytachi/winter-ai/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/flytachi/winter-ai/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/flytachi/winter-ai/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/flytachi/winter-ai/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/flytachi/winter-ai/compare/v1.0.0...v1.1.0

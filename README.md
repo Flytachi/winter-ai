@@ -30,6 +30,7 @@ composer require --dev flytachi/winter-ai
 | [`base/knowledge-base.md`](base/knowledge-base.md) | what already exists — in the kernel, in the packages, in components and SDKs — and in which order to recommend it |
 | [`base/conventions.md`](base/conventions.md) | how the code is written: camelCase and snake_case, a thin controller, responses (`JsonSerializable`, `Dto/`), entities, services, errors, configs |
 | [`base/code-style.md`](base/code-style.md) | how the code is formatted: comments, attributes, wrapping of calls and arrays |
+| [`database/queries.md`](database/queries.md) | how queries are built: parameters, optional filters, results into a `Dto`, subqueries and CTEs, a heavy report in one pass per table, `cte()` for a source without a table |
 
 `base/` is the reference, read always. Other folders hold detailed material on single
 topics; the assistant reads them when `INDEX.md` or a guide from `base/` links to them.

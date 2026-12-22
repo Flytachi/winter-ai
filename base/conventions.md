@@ -405,7 +405,7 @@ class Product implements JsonSerializable
                 'step' => $this->round_step,
                 'value' => $this->round_value,
             ],
-            'createdAt' => $this->created_at,
+            'createdAt' => $this->created_at ? new DateTimeImmutable($this->created_at)->format(DATE_ATOM) : null,
         ];
     }
 }
@@ -459,8 +459,14 @@ final class OrderListItem
     public string $productName;
     public int $quantity;
     public string $status;
+    public string $createdAt {
+        set => new DateTimeImmutable($value)->format(DATE_ATOM);
+    }
 }
 ```
+
+The hook on `createdAt` turns the database's date into ISO 8601 (see
+[Dates](#dates--iso-8601)).
 
 ```php
 /** @return WrapResult<OrderListItem> */
@@ -468,7 +474,8 @@ public function list(int $page, int $size): WrapResult
 {
     return Wrapper::paginator(
         $this->repo
-            ->select('o.id, o.product_id AS "productId", p.name AS "productName", o.quantity, o.status')
+            ->select('o.id, o.product_id AS "productId", p.name AS "productName",'
+                . ' o.quantity, o.status, o.created_at AS "createdAt"')
             ->as('o')
             ->join(ProductRepository::instance('p'), 'p.id = o.product_id')
             ->orderBy('o.id DESC'),
@@ -521,7 +528,168 @@ public function detail(int $id): OrderDetail
 The two ways combine: `OrderDetail` holds the `Product` entity, and the product is drawn by
 its own `jsonSerialize()`.
 
+### Response codes
+
+| Action | Response | Body |
+| --- | --- | --- |
+| `GET` a list | `ok()` — 200 | `{meta, data}` |
+| `GET` one record | `ok()` — 200 | the object |
+| `POST` create | `created()` — 201 | the created object |
+| `PUT` update | `ok()` — 200 | the object after the update |
+| `POST {id}/restock`, `/done` (an action) | `ok()` — 200 | the object after the action |
+| `DELETE` | `noContent()` — 204 | empty |
+| Work put on a queue | `accepted()` — 202 | what was queued, if needed |
+
+After a create, an update or an action the client gets the whole object as it now is in
+the database: no second request to read it again. So after writing, the service returns the
+record read anew (`return $this->get($id);`): it already holds what the database filled
+in — `id`, `created_at`, the defaults.
+
+```
+POST /orders {"productId":1,"quantity":1}
+[201] {"id":3,"productId":1,"quantity":1,"status":"new","createdAt":"2026-12-20T21:59:02+00:00"}
+```
+
+No `Location` header on a `201`: the created object is already in the body.
+
+### Errors in the response
+
+The controller does not build errors: the service throws them, the kernel builds the
+response (see [Errors](#errors)). The body is the same for all — `code` and `message`; the
+`debug` and `exception` fields are added only with `DEBUG=true`.
+
+| What happened | Where from | Code |
+| --- | --- | --- |
+| The request failed validation | the kernel, by itself | `422`, with `errors` by field |
+| No such record | the service, `NotFoundException` | `404` |
+| A rule is not met (not enough stock, the name is taken) | the service, `ClientError` | `409` by default |
+
+```
+GET /products/999
+[404] {"code":404,"message":"Product 999 not found"}
+```
+
+```
+POST /orders {"productId":0}
+[422] {"code":422,"message":"Validation failed","errors":{
+        "productId":["must be positive"],
+        "quantity":["is required"]}}
+```
+
+### Lists and pagination
+
+A list that can grow goes out page by page through `Wrapper::paginator`. The response is
+`{meta, data}`:
+
+```
+GET /orders?size=1
+[200] {"meta":{"current":1,"size":1,"total":3,"pages":3,"previous":null,"next":2},
+       "data":[{"id":3,"productId":1,"productName":"Lab mug","quantity":1,"status":"new",
+                "createdAt":"2026-12-20T21:59:02+00:00"}]}
+```
+
+- `page` and `size` come in the request with default values (`1` and `20`) and a ceiling:
+  `#[Max(100)]` on `size` (see
+  [The filters of a list](#the-filters-of-a-list--a-request-from-the-query)).
+- The order is set by the service (`orderBy('o.id DESC')`), not by the client, unless the
+  task asks otherwise.
+- The element type goes in the docblock: `@return WrapResult<OrderListItem>`.
+
+Without pagination — as a plain array — goes what will not grow: a short reference list,
+a list of statuses, the result of a bulk action (`bulkRestock()` returns `list<Product>`).
+
+### Dates — ISO 8601
+
+A date goes out in ISO 8601: `"2026-12-09T20:11:45+00:00"`, not as the database's string
+(Postgres gives `"2026-12-09 20:11:45.460476+00"`). In the entity the date stays the
+database's string — the entity writes it back on `update`; the format changes only on the
+way out.
+
+In the entity's `jsonSerialize()`:
+
+```php
+'createdAt' => $this->created_at ? new DateTimeImmutable($this->created_at)->format(DATE_ATOM) : null,
+```
+
+In a `Dto` assembled by code — in the factory:
+
+```php
+public static function from(Order $order, Product $product): self
+{
+    return new self(
+        $order->id,
+        $order->quantity,
+        $order->status,
+        new DateTimeImmutable($order->created_at)->format(DATE_ATOM),
+        $product,
+    );
+}
+```
+
+In a `Dto` filled by a query (`FETCH_CLASS`) — with a property hook (PHP 8.4): PDO writes
+the value through it, and the object already holds the ISO string.
+
+```php
+final class OrderListItem
+{
+    public int $id;
+    public int $productId;
+    public string $productName;
+    public int $quantity;
+    public string $status;
+    public string $createdAt {
+        set => new DateTimeImmutable($value)->format(DATE_ATOM);
+    }
+}
+```
+
 ## Entities and repositories
+
+### A whole entity
+
+```php
+#[Table]
+class Order implements JsonSerializable
+{
+    #[BigId]
+    public ?int $id = null;
+
+    #[BigInteger]
+    #[ForeignRepo(ProductRepository::class)]
+    public int $product_id;
+
+    #[Integer]
+    public int $quantity;
+
+    #[Varchar(16)]
+    #[CheckEnum(OrderStatus::class)]
+    public string $status = OrderStatus::New->value;
+
+    #[Timestamp]
+    #[DefaultVal('CURRENT_TIMESTAMP')]
+    public ?string $created_at = null;
+
+    public function jsonSerialize(): array
+    {
+        // … see Responses
+    }
+}
+```
+
+**The order of the properties:** `id` first, then the entity's own columns, the service
+dates (`created_at`, `updated_at`) last. After the properties — the methods:
+`jsonSerialize()`.
+
+**`id`** — `#[BigId] public ?int $id = null;`. `null`, because the database hands out the
+number: `insert()` skips the properties that are `null`.
+
+**A default value goes on the property itself:** `= 0`, `= OrderStatus::New->value`. ppa
+carries it into the schema as `DEFAULT`. `#[DefaultVal]` is only for a database expression
+that cannot be written in PHP: `#[DefaultVal('CURRENT_TIMESTAMP')]`.
+
+**A date the database sets** — `?string`, `null`: the database fills it on insert. In the
+entity the date stays the database's string; it goes out in ISO 8601 (see
+[Dates](#dates--iso-8601)).
 
 ### A default value only when it is real
 
@@ -573,7 +741,135 @@ Why not `#[ForeignKey('products', 'id')]`:
 `#[ForeignKey]` is for when the target table has no repository in the project: another
 service owns the table, or the key points at another schema on purpose.
 
+### An enum in a column — as a string
+
+A column holding enum values is a `#[Varchar]` with `#[CheckEnum]`, and the property holds
+the string: `->value`, not the enum itself. ppa writes and reads a string, and `CheckEnum`
+keeps the database from taking a value outside the enum.
+
+```php
+#[Varchar(16)]
+#[CheckEnum(OrderStatus::class)]
+public string $status = OrderStatus::New->value;
+```
+
+```php
+$model->status = OrderStatus::Done->value;                    // writing
+if ($model->status === OrderStatus::New->value) { /* … */ }   // comparing
+```
+
+The enum itself (`OrderStatus`) lives in `Dto/`, with the other helper types.
+
+### Money — `Decimal` and a string
+
+```php
+#[Decimal(12, 2)]
+public string $price;
+```
+
+Not `float`: in `float`, `0.1 + 0.2` is not `0.3`. An amount is stored and passed as a
+string (`"4.50"`), and computed with `BcMath\Number` or `Decimal` when arithmetic is needed.
+
+### The repository
+
+```php
+#[Singleton]
+/** @extends Repository<Order> */
+class OrderRepository extends Repository
+{
+    public static string $table = 'orders';
+    protected string $entityClassName = Order::class;
+    protected string $dbConfigClassName = MainDbConfig::class;
+}
+```
+
+- **`#[Singleton]`** — as the `make` template has it. Without it the container builds a
+  new instance for every injection (the default is `Transient`). One instance per process
+  is safe: ppa keeps the state of a query (`select`, `where`, `join`) not in the
+  repository's properties but in the current coroutine's context, so concurrent requests
+  do not get in each other's way.
+- **`@extends Repository<Order>`** — so that for the IDE and the analyser `find()` and
+  `findAll()` return `Order`.
+- **The table in the plural, the entity in the singular:** `orders` and `Order`.
+- **A repository has no properties of its own holding query data.** A method keeps its
+  state in local variables and in the query chain — otherwise one instance per process
+  stops being safe.
+- `ProductRepository::instance('p')` for a `join` stays: it is a separate object with its
+  own alias on purpose, and the container has nothing to do with it.
+
+### Where a query lives
+
+**A simple query — in the service**, through `$this->repo`: it reads next to what it is
+for.
+
+```php
+$this->repo->update(['stock' => $model->stock + $request->quantity], Qb::eq('id', $id));
+```
+
+**A frequent or complex one — a method of the repository:** when the same query is needed
+in several places, or it is so long it hides the service's logic. The method is named by
+what it means and returns a finished result:
+
+```php
+#[Singleton]
+/** @extends Repository<Product> */
+class ProductRepository extends Repository
+{
+    public static string $table = 'products';
+    protected string $entityClassName = Product::class;
+    protected string $dbConfigClassName = MainDbConfig::class;
+
+    /** @return list<Product> */
+    public function lowStock(int $below): array
+    {
+        return $this
+            ->where(Qb::lt('stock', $below))
+            ->orderBy('stock')
+            ->findAll();
+    }
+}
+```
+
+```php
+$products = $this->repo->lowStock(5);
+```
+
+### Changing an entity and the schema
+
+How to add, rename or drop a column, and how that reaches the database (schema versions in
+`ppa/<Config>/V00x_*.json`, snapshot, migrate) — a guide of its own.
+<!-- TODO: link the guide on changing entities once it is written. -->
+
 ## Services
+
+### The service class
+
+```php
+#[Singleton]
+final class OrderService
+{
+    #[Autowired]
+    private OrderRepository $repo;
+
+    #[Autowired]
+    private ProductService $productService;
+
+    // …
+}
+```
+
+- **`#[Singleton]`**, as on a repository. A controller is made anew for every request, and
+  without the attribute its services would be built anew with it every time (the DI default
+  is `Transient`). One instance per process is safe as long as the service's properties hold
+  only injected dependencies.
+- **A service has no properties of its own holding request data:** no current user, no
+  intermediate results. Under Swoole one instance serves parallel requests, and such a
+  property would mix them up. Request data is passed as parameters.
+- **A service does not know about HTTP.** It takes a request (`…Request`) or plain values
+  and returns an entity, a `Dto` or a `WrapResult`. `ResponseEntity` and response codes are
+  the controller's business; the service only throws exceptions (see [Errors](#errors)).
+
+### Reading, creating, updating
 
 **`find()` and `get()`**, as `findById` / `getById` in Spring Data:
 
@@ -650,6 +946,88 @@ public function close(int $id): Order
 Why not the model here too: `update()` with a model writes **all** its properties. If
 another request changed another column meanwhile, the model writes the old value over it
 and wipes out that change. An array writes only what really changes.
+
+### Another service — through the service
+
+When a service needs another one's data or action, it calls the other service, not its
+repository. `OrderService` checks the product through `ProductService::get()` and takes the
+stock through `ProductService::takeStock()`:
+
+```php
+public function create(OrderRequest $request): Order
+{
+    $this->productService->get($request->productId);   // 404 if there is no such product
+
+    $model = new Order();
+    $model->product_id = $request->productId;
+    // …
+}
+```
+
+This way the `404` text and the rule "is there enough stock" live in one place — in
+`ProductService`. Another one's repository is taken only for a query:
+`ProductRepository::instance('p')` in a `join`.
+
+**Dependencies go one way.** `OrderService` depends on `ProductService`, there is no
+dependency back. If two services need each other, the common part moves into a third one.
+
+### A rule — a method with a clear name
+
+A rule is checked by a private method named after the rule, which throws `ClientError`:
+
+```php
+/** @throws ClientError */
+private function mustBeNew(Order $model): void
+{
+    if ($model->status !== OrderStatus::New->value) {
+        throw new ClientError("Order {$model->id} is {$model->status}, not new");
+    }
+}
+```
+
+An action method then reads as a list of steps: `$this->get($id)`, `$this->mustBeNew($model)`,
+then the action itself.
+
+### A transaction
+
+When several writes must go through together or not at all —
+`$this->repo->db()->transaction()`:
+
+```php
+/** @throws NotFoundException|ClientError */
+public function done(int $id): Order
+{
+    $model = $this->get($id);
+    $this->mustBeNew($model);
+
+    // Both or neither: the stock taken and the order done.
+    $this->repo->db()->transaction(function () use ($model) {
+        $this->productService->takeStock($model->product_id, $model->quantity);
+        $this->repo->update(['status' => OrderStatus::Done->value], Qb::eq('id', $model->id));
+    });
+    return $this->get($id);
+}
+```
+
+- **The scenario method opens it** — the one that decides "all or nothing" (`done()`). The
+  methods it calls (`takeStock()`) do not open their own: there are no nested transactions,
+  and `beginTransaction()` inside an open one fails with a PDO error.
+- **The transaction covers other repositories too.** Within one request all repositories
+  with the same database config work through one connection, so `takeStock()` through
+  `ProductRepository` falls into the same transaction. Another config is another database and
+  another transaction.
+- **An exception inside — a rollback**, and the exception goes on. The kernel builds the
+  response, as usual.
+- **Checks before the transaction, reading the result after it:** `get()` and `mustBeNew()`
+  before, `return $this->get($id)` after. Inside — only what must go through together.
+- **Nothing long goes inside:** HTTP calls, waiting, emails. An open transaction holds the
+  connection and the locks.
+
+Reading and writing in one transaction do not protect from a parallel request:
+`takeStock()` reads the stock and writes `stock - quantity`, and two `done()` at the same
+time can both read `10`. Where it matters, the developer chooses the protection — an atomic
+`UPDATE … SET stock = stock - ? WHERE stock >= ?`, or `SELECT … FOR UPDATE` inside the
+transaction.
 
 ## Errors
 
